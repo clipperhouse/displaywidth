@@ -9,6 +9,45 @@ var defaultOptions = Options{}
 
 var eawOptions = Options{EastAsianWidth: true}
 
+func TestPrependedConcatenationMarks(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		options Options
+		width   int
+	}{
+		{"ASCII after a mark", "\u06001", defaultOptions, 1},
+		{"wide base after a mark", "\u0600日本", defaultOptions, 4},
+		{"two marks before a base", "\u0600\U000110BD日", defaultOptions, 2},
+		{"newer marks before a base", "\u0890\u0891a", defaultOptions, 1},
+		{"marks without a base", "\u0600\u06DD", defaultOptions, 0},
+		{"emoji presentation after a mark", "\u08E2☺️", defaultOptions, 2},
+		{"ambiguous base after a mark", "\u06DD★", eawOptions, 2},
+		{"standalone combining mark", "\u0301", defaultOptions, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.options.String(tt.input); got != tt.width {
+				t.Errorf("String(%+q) = %d, want %d", tt.input, got, tt.width)
+			}
+			if got := tt.options.Bytes([]byte(tt.input)); got != tt.width {
+				t.Errorf("Bytes(%+q) = %d, want %d", tt.input, got, tt.width)
+			}
+		})
+	}
+}
+
+func TestTruncateWithPrependedConcatenationMark(t *testing.T) {
+	const input = "\u0600aBC"
+	const want = "\u0600a"
+	if got := TruncateString(input, 1, ""); got != want {
+		t.Errorf("TruncateString(%+q, 1, %q) = %+q, want %+q", input, "", got, want)
+	}
+	if got := string(TruncateBytes([]byte(input), 1, nil)); got != want {
+		t.Errorf("TruncateBytes(%+q, 1, nil) = %+q, want %+q", input, got, want)
+	}
+}
+
 func TestStringWidth(t *testing.T) {
 	tests := []struct {
 		name     string

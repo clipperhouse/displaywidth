@@ -172,7 +172,7 @@ func graphemeWidth[T ~string | ~[]byte](s T, options Options) int {
 	prop := property(p)
 
 	if prop.is(_Zero_Width) {
-		return 0
+		return widthAfterPrependedMarks(s, sz, options)
 	}
 
 	if prop.is(_Wide) {
@@ -191,6 +191,31 @@ func graphemeWidth[T ~string | ~[]byte](s T, options Options) int {
 	}
 
 	return 1
+}
+
+func widthAfterPrependedMarks[T ~string | ~[]byte](s T, size int, options Options) int {
+	for size > 0 && size < len(s) {
+		r, _ := utf8.DecodeRuneInString(string(s[:size]))
+		if !isPrependedConcatenationMark(r) {
+			return 0
+		}
+		s = s[size:]
+		p, nextSize := lookup(s)
+		if !property(p).is(_Zero_Width) {
+			return graphemeWidth(s, options)
+		}
+		size = nextSize
+	}
+	return 0
+}
+
+// isPrependedConcatenationMark uses Unicode 17 data, like the width trie.
+func isPrependedConcatenationMark(r rune) bool {
+	switch r {
+	case '\u06DD', '\u070F', '\u0890', '\u0891', '\u08E2', '\U000110BD', '\U000110CD':
+		return true
+	}
+	return r >= '\u0600' && r <= '\u0605'
 }
 
 func asciiWidth(b byte) int {
